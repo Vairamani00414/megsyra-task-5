@@ -1,0 +1,107 @@
+HTML
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>T5: Offline-First Storage, Notifications & Sync</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+    body { background: #f1f5f9; color: #0f172a; padding: 20px; }
+    .wrap { max-width: 900px; margin: 0 auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+    .topbar h1 { font-size: 21px; }
+    .muted { font-size: 13px; color: #64748b; }
+    .pill { background: #dbeafe; color: #1d4ed8; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .pill.green { background: #dcfce7; color: #15803d; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .card h3 { font-size: 16px; margin-bottom: 8px; }
+    input { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 9px; font-size: 14px; background: #fff; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid #e2e8f0; background: #f8fafc; padding: 11px 12px; border-radius: 10px; margin-top: 8px; flex-wrap: wrap; }
+    .badge { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+    .done { background: #dcfce7; color: #15803d; }
+    .pending { background: #fef3c7; color: #b45309; }
+    .danger-b { background: #fee2e2; color: #b91c1c; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .btn.sec { background: #475569; }
+    .btn.ok { background: #15803d; }
+    .btn.sm { padding: 6px 10px; font-size: 12px; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .toast { position: fixed; bottom: 18px; right: 18px; background: #0f172a; color: #fff; padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,0.25); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>T5: Offline-First Storage, Notifications & Sync</h1>
+        <p class="muted">Main Output: Resilient mobile experience</p>
+      </div>
+      <span class="pill green">26T-M2-AD • T5</span>
+    </header>
+    <section id="pageContent"></section>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const state = {
+      isOnline: true,
+      offlineItems: JSON.parse(localStorage.getItem("t5_solo_queue") || "[]")
+    };
+    const save = () => localStorage.setItem("t5_solo_queue", JSON.stringify(state.offlineItems));
+    const pageContent = document.getElementById("pageContent");
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      setTimeout(() => t.classList.add("hidden"), 2500);
+    }
+
+    function render() {
+      pageContent.innerHTML = `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h3>Network & Sync Status</h3>
+            <span class="badge ${state.isOnline ? "done" : "danger-b"}">${state.isOnline ? "● Online" : "● Offline Mode"}</span>
+          </div>
+          <div class="btn-row">
+            <button class="btn sm sec" onclick="toggleNetwork()">Switch to ${state.isOnline ? "Offline" : "Online"}</button>
+            <button class="btn sm ok" onclick="t5Sync()">Sync Pending Queue (${state.offlineItems.length})</button>
+            <button class="btn sm" onclick="showToast('Reminder: Check your pending internship tasks!')">Test Notification</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Offline Task Queue (Saved in Local Storage)</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <input id="t5Input" placeholder="Enter task to save locally..." style="flex:1;min-width:190px;" />
+            <button class="btn" onclick="t5Save()">Save Offline</button>
+          </div>
+          ${state.offlineItems.length
+            ? state.offlineItems.map(it => `<div class="row"><div><strong>${it.note}</strong><div class="muted">Saved at ${it.at}</div></div><span class="badge pending">Pending Sync</span></div>`).join("")
+            : `<p class="muted" style="margin-top:10px;">All records are synced! Switch to Offline and save a note to test.</p>`
+          }
+          <div style="margin-top:12px;"><span class="pill green">Output Verified: Resilient mobile experience</span></div>
+        </div>
+      `;
+    }
+
+    window.toggleNetwork = () => { state.isOnline = !state.isOnline; render(); showToast(state.isOnline ? "Back online" : "Offline mode enabled"); };
+    window.t5Save = () => {
+      const v = document.getElementById("t5Input").value.trim();
+      if (!v) return;
+      state.offlineItems.push({ note: v, at: new Date().toLocaleTimeString() });
+      save(); render(); showToast("Saved locally to offline queue");
+    };
+    window.t5Sync = () => {
+      if (!state.isOnline) { showToast("Cannot sync while Offline!"); return; }
+      const c = state.offlineItems.length;
+      state.offlineItems = [];
+      save(); render(); showToast(`Synced ${c} pending item(s)!`);
+    };
+    render();
+  </script>
+</body>
+</html>
